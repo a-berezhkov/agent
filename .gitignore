@@ -1,0 +1,29 @@
+# Локальные правила и кэш агента — не часть сдачи комплекта.
+.cursor/
+.impeccable/
+
+# Черновики сессий агента, не каталог модуля.
+sessions/
+
+# macOS
+.DS_Store
+
+# Секреты
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Сборка PyInstaller (agent_desk собирается на площадке отдельно)
+build/
+dist/
+*.spec
