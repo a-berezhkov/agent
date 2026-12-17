@@ -1,0 +1,32 @@
+---
+description: Граф LangGraph модуля А, парсеры, медиа, модерация, upsert
+globs:
+  - Модуль А/решение/**/*.py
+alwaysApply: false
+---
+
+# Пайплайн модуля А
+
+Граф только в `Модуль А/решение/src/eduagents/graph_a.py`: Collector → Media → Moderator → SQLite upsert → Features/Structure; Generator возвращается в тот же Moderator.
+
+```python
+# повторный прогон: хеш тот же — запись не трогать
+if existing is None:
+    insert(card)          # added_count += 1
+elif existing.content_hash != card.content_hash:
+    update_and_replace_checks(card)  # updated_count += 1
+else:
+    skipped_count += 1
+```
+
+- Ключ upsert — устойчивый локатор тела (URL, путь или синтетический адрес; в коде часто колонка `source_url`). Сгенерированные записи получают синтетический ключ, уникальный в прогоне (в снимке — вид `generated://<группировка>/<slug>`).
+- `content_hash` — sha256 нормализованного **исходного** `text` + стабильных отпечатков медиа (байты или url+caption). Без аннотации, VLM и LLM.
+- `is_allowed = True` только когда все требования с `mandatory: true` имеют `passed=True`.
+- При UPDATE строки `moderation_checks` этого материала стираются и пишутся заново.
+- Загрузка: `input_profile.py` — обход входа, роли, карта в `Модуль А/artifacts/input_profile.json`. Тело по HTTP/файлу по типу; fallback снимка; медиа из входа или со страницы; сеть только за содержимым материала. Пути артефактов — `paths.artifacts_dir()` в папке модуля.
+- Парсер вложений по расширению: `.html`, `.pdf`, `.docx`, `.txt`, `.md`, `.zip` (распаковка и рекурсия). HTML — по `Content-Type` и разметке, не по домену сайта.
+- prev/next: внутри сопоставленной группировки и порядка; иначе TF-IDF внутри группы.
+- Вид записи: сырая метка из входа. Нормализация к закрытому перечню — только если его задаёт текущий `criteria.md`; карта в коде, не имена колонок одного корпуса.
+- Медиа без байтов: подпись из сопоставленного поля входа. Pillow — только при локальных байтах в поставке.
+- Генератор делает 1–2 доработки, передавая в промпт непройденные требования, затем пишет `is_generated=True`.
+- `Модуль А/решение/cli/agent_desk.py` открывает `Модуль А/решение/src/eduagents/desk/index.html` и вызывает те же функции, что `Модуль А/решение/cli/agent_collect.py` и `Модуль А/решение/cli/agent_expand.py`. Второй граф для кнопок не писать. PyInstaller собирает только `Модуль А/решение/agent_desk`.
